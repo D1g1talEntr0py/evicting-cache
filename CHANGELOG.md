@@ -5,12 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0](https://github.com/D1g1talEntr0py/evicting-cache/compare/v3.0.7...v4.0.0) - 2026-12-24
+
+
+### Breaking Changes
+
+* **cache:** fix LRU iteration and miss handling ([8fe2ae6](https://github.com/D1g1talEntr0py/evicting-cache/commit/8fe2ae611a4413692bf5baea2acde220c78eaef1))
+
+
+### Chores
+
+* **editor:** enable the native TypeScript language service ([11b80e9](https://github.com/D1g1talEntr0py/evicting-cache/commit/11b80e98fc265af78ba917de6209bff1cca7bcbd))
+
+
+
 ## [3.0.7](https://github.com/D1g1talEntr0py/evicting-cache/compare/v3.0.6...v3.0.7) - 2026-10-17
 
 
 ### Bug Fixes
 
 * **cache:** preserve null and undefined values ([609c42d](https://github.com/D1g1talEntr0py/evicting-cache/commit/609c42dd57abf274322dc9910cb4f607dd34c7df))
+
+
+### Chores
+
+* **release:** 3.0.7 [skip ci] ([5765132](https://github.com/D1g1talEntr0py/evicting-cache/commit/5765132976b8cd4f8e75b2a35a9b0d4915f74e5e))
 
 
 ### Build System
