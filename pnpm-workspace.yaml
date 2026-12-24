@@ -1,1 +1,8 @@
-allowBuilds: { esbuild: false }
+# Supply-chain policies, enforced on every resolution and lockfile verification.
+# Only resolve versions published at least 24 hours (1440 minutes) ago.
+minimumReleaseAge: 1440
+# Reject versions whose publish-trust evidence (trusted publisher/provenance) is weaker than an earlier version's.
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  # Required by @types/node@22 (~6.21.0); published 2024-11-13 without provenance, after earlier releases that had it.
+  - 'undici-types@6.21.0'

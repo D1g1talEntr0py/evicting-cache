@@ -5,23 +5,31 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_call:
+    inputs:
+      skip-codecov:
+        description: Skip the Codecov upload, e.g. when gating a release, so releases never depend on Codecov availability.
+        type: boolean
+        default: false
+
+permissions: {}
 
 jobs:
   ci:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
     strategy:
       fail-fast: false
       matrix:
         node-version: [22, 24, 26]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
@@ -31,7 +39,9 @@ jobs:
       - run: pnpm test:coverage
       - run: pnpm build
       - name: Upload coverage to Codecov
-        if: matrix.node-version == 26
-        uses: codecov/codecov-action@v7
+        if: matrix.node-version == 26 && !inputs.skip-codecov
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
-          files: tests/coverage/coverage-final.json
+          files: tests/coverage/lcov.info
+          fail_ci_if_error: true
+          token: ${{ secrets.CODECOV_TOKEN }}

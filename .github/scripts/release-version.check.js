@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { isReleaseCommit, parseBumpResult } from './release-version.mjs';
+import { isReleaseCommit, parseBumpResult } from './release-version.js';
 
 test('release eligibility is independent of changelog inclusion', () => {
 	for (const type of ['feat', 'fix', 'perf', 'revert']) {
@@ -58,7 +58,7 @@ function fixture(context) {
 	};
 	const initialCommit = commit('chore: initial history');
 	git('tag', 'v1.2.3');
-	const version = () => run(process.execPath, [fileURLToPath(new URL('./release-version.mjs', import.meta.url))]);
+	const version = () => run(process.execPath, [fileURLToPath(new URL('./release-version.js', import.meta.url))]);
 	const cliff = (...args) => run('git-cliff', ['--github-repo', 'fixture/cache', ...args]);
 	return { commit, git, version, cliff, initialCommit };
 }

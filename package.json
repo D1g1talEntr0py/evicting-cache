@@ -7,7 +7,7 @@
   "homepage": "https://github.com/D1g1talEntr0py/evicting-cache#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/D1g1talEntr0py/evicting-cache"
+    "url": "git+https://github.com/D1g1talEntr0py/evicting-cache.git"
   },
   "bugs": {
     "url": "https://github.com/D1g1talEntr0py/evicting-cache/issues"
@@ -19,9 +19,9 @@
     }
   ],
   "engines": {
-    "node": ">=20.16.0"
+    "node": ">=22"
   },
-  "packageManager": "pnpm@12.14.0",
+  "packageManager": "pnpm@12.30.1",
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
     "access": "public"
@@ -31,7 +31,7 @@
   "exports": {
     ".": {
       "types": "./dist/evicting-cache.d.ts",
-      "import": "./dist/evicting-cache.js"
+      "default": "./dist/evicting-cache.js"
     }
   },
   "files": [
@@ -41,30 +41,31 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc && terser dist/evicting-cache.js --module --compress --mangle --output dist/evicting-cache.js --source-map \"content='dist/evicting-cache.js.map',url='evicting-cache.js.map'\"",
+    "build": "node -e \"process.getBuiltinModule('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc && terser dist/evicting-cache.js --module --compress --mangle --output dist/evicting-cache.js --source-map \"content='dist/evicting-cache.js.map',url='evicting-cache.js.map',includeSources\"",
     "build:watch": "tsc --watch",
-    "type-check": "tsc --noEmit",
-    "lint": "eslint --flag unstable_native_nodejs_ts_config ./src",
+    "type-check": "tsc --noEmit && tsc --project tsconfig.test.json",
+    "lint": "eslint --flag unstable_native_nodejs_ts_config --max-warnings=0 src tests scripts \"*.config.ts\"",
+    "prepare": "git config core.hooksPath .githooks || exit 0",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest"
   },
   "devDependencies": {
-    "@eslint/compat": "^2.1.1",
     "@eslint/js": "^10.0.1",
-    "@types/node": "^26.6.5",
-    "@typescript/native": "npm:typescript@^7.0.2",
-    "@vitest/coverage-v8": "^5.0.5",
-    "eslint": "^10.13.0",
+    "@stylistic/eslint-plugin": "^6.1.1",
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
     "eslint-plugin-compat": "^7.0.2",
-    "eslint-plugin-jsdoc": "^65.3.8",
-    "terser": "^5.51.2",
-    "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-eslint": "^8.71.2",
-    "vitest": "^5.0.5"
+    "eslint-plugin-jsdoc": "^65.9.2",
+    "terser": "^5.51.4",
+    "typescript": "^7.1.2",
+    "typescript-eslint": "^8.77.0",
+    "typescript6": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "^5.1.2"
   },
   "browserslist": [
-    "defaults and fully supports es6",
+    "baseline 2022",
     "maintained node versions"
   ],
   "keywords": [

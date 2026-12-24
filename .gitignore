@@ -12,11 +12,16 @@
 # Built Visual Studio Code Extensions
 *.vsix
 
-.tsbuild/
 dist
 node_modules
 
-tests/coverage/
-benchmark/
+# Test coverage reports (vitest writes to tests/coverage/)
+coverage/
+
+# Package tarballs from `pnpm pack`
+*.tgz
+
+.eslintcache
+
 docs/*
 !docs/release-process.md

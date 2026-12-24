@@ -4,7 +4,9 @@
 		"outDir": "./dist",
 		"strict": true,
 		"sourceMap": true,
+		"inlineSources": true,
 		"declaration": true,
+		"isolatedDeclarations": true,
 		"verbatimModuleSyntax": true,
 		"allowUnusedLabels": false,
 		"allowUnreachableCode": false,
@@ -12,7 +14,7 @@
 		"noImplicitReturns": true,
 		"noUncheckedIndexedAccess": true,
 		"rootDir": "./src",
-		"lib": [ "ES2024", "DOM" ],
+		"lib": [ "ES2025" ],
 		"module": "preserve"
 	},
 	"include": [ "./src" ]

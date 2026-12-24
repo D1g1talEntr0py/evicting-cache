@@ -4,62 +4,81 @@ on:
   push:
     branches: [main]
 
-permissions:
-  contents: write
-  id-token: write
+# Every job declares the least privilege it needs; nothing is granted by default.
+permissions: {}
 
 concurrency:
   group: npm-release
   cancel-in-progress: false
 
+# Job order: ci -> prepare -> tag -> publish -> github-release.
+# The release commit and tag are pushed atomically *before* the irreversible npm publish. A rejected push (for example,
+# because main moved) therefore stops the run before anything is published, and a failed publish leaves a tag whose exact
+# tarball is still stored as a workflow artifact, so "Re-run failed jobs" publishes it without rebuilding or re-tagging.
 jobs:
-  release:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+    with:
+      skip-codecov: true
+
+  prepare:
+    name: Prepare release
+    needs: ci
     runs-on: ubuntu-latest
-    environment: npm
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.release.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          ref: main
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # No dependency cache: the published tarball is built from a clean, lockfile-verified install.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 'lts/*'
-          cache: pnpm
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
         with:
           tool: git-cliff@2.10.1
-      - run: sudo npm install -g npm@latest
-      - run: pnpm install --frozen-lockfile
-      - run: node --test .github/scripts/release-version.check.mjs
+      - run: node --test .github/scripts/release-version.check.js
       - name: Determine release version
         id: release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          VERSION=$(node .github/scripts/release-version.mjs)
+          VERSION=$(node .github/scripts/release-version.js)
           if [[ -z "$VERSION" ]]; then
             echo "No version bump required"
             exit 0
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-        env:
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Prepare, validate, and publish release
+      - name: Generate changelog and bump version
         if: steps.release.outputs.version != ''
         env:
           VERSION: ${{ steps.release.outputs.version }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          git-cliff --github-repo "$GITHUB_REPOSITORY" --tag "v$VERSION" --unreleased --strip header --output "$RUNNER_TEMP/release-notes.md"
+          mkdir -p "$RUNNER_TEMP/release"
+          git-cliff --github-repo "$GITHUB_REPOSITORY" --tag "v$VERSION" --unreleased --strip header --output "$RUNNER_TEMP/release/release-notes.md"
           git-cliff --github-repo "$GITHUB_REPOSITORY" --tag "v$VERSION" --output CHANGELOG.md
           npm version "$VERSION" --no-git-tag-version --ignore-scripts
+      # Lint, type checking, and coverage tests already passed in the `ci` job for this exact commit; the release only
+      # changes CHANGELOG.md and the package.json version.
+      - name: Build, pack, and verify package
+        if: steps.release.outputs.version != ''
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          pnpm install --frozen-lockfile
           pnpm audit
-          pnpm lint
-          pnpm type-check
-          pnpm test:coverage
           pnpm build
-          pnpm pack --pack-destination "$RUNNER_TEMP"
-          PACKAGE="$RUNNER_TEMP/evicting-cache-$VERSION.tgz"
+          pnpm pack --pack-destination "$RUNNER_TEMP/release"
+          PACKAGE="$RUNNER_TEMP/release/evicting-cache-$VERSION.tgz"
           tar -tzf "$PACKAGE" | grep -Fx 'package/dist/evicting-cache.js'
           tar -tzf "$PACKAGE" | grep -Fx 'package/dist/evicting-cache.d.ts'
           tar -tzf "$PACKAGE" | grep -Fx 'package/CHANGELOG.md'
@@ -76,14 +95,84 @@ jobs:
           const cache = new EvictingCache(1);
           cache.put('first', 1);
           cache.put('second', 2);
-          assert.equal(cache.get('first'), null);
+          assert.equal(cache.get('first'), undefined);
           assert.equal(cache.get('second'), 2);
           NODE
-          npm publish "$PACKAGE" --provenance --access public
+          cp CHANGELOG.md package.json "$RUNNER_TEMP/release/"
+      - name: Upload release artifact
+        if: steps.release.outputs.version != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+
+  tag:
+    name: Commit and tag release
+    needs: prepare
+    if: needs.prepare.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      # Credentials are persisted only here, because this is the only job that pushes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - name: Push release commit and tag
+        run: |
+          cp "$RUNNER_TEMP/release/CHANGELOG.md" "$RUNNER_TEMP/release/package.json" .
+          test "$(jq -r .version package.json)" = "$VERSION"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add CHANGELOG.md package.json
           git commit -m "chore(release): $VERSION [skip ci]"
           git tag "v$VERSION"
           git push --atomic origin HEAD:main "v$VERSION"
-          gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file "$RUNNER_TEMP/release-notes.md" "$PACKAGE"
+
+  publish:
+    name: Publish to npm
+    needs: [prepare, tag]
+    runs-on: ubuntu-latest
+    # npm trusted publishing (OIDC) is bound to this workflow file name and environment.
+    environment: npm
+    permissions:
+      id-token: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 'lts/*'
+      # Trusted publishing needs npm >= 11.5.1; pinned for a reproducible publisher.
+      - run: npm install --global npm@12.2.3
+      - run: npm publish "$RUNNER_TEMP/release/evicting-cache-$VERSION.tgz" --provenance --access public
+
+  github-release:
+    name: Create GitHub release
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --title "v$VERSION" --notes-file "$RUNNER_TEMP/release/release-notes.md" "$RUNNER_TEMP/release/evicting-cache-$VERSION.tgz"

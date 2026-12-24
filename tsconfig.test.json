@@ -1,0 +1,14 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"noEmit": true,
+		"rootDir": ".",
+		"declaration": false,
+		"isolatedDeclarations": false,
+		"allowImportingTsExtensions": true,
+		// typescript-eslint's declarations reference the TypeScript 6 compiler API, which TypeScript 7 no longer ships.
+		"skipLibCheck": true,
+		"types": [ "node" ]
+	},
+	"include": [ "./src", "./tests", "./scripts", "./*.config.ts" ]
+}
